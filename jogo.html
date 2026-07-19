@@ -1,0 +1,734 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Retro RPG Chronicles</title>
+    <style>
+        /* ============================================================================
+           CSS UNIFICADO
+           ============================================================================ */
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Courier New', Courier, monospace, sans-serif; user-select: none; }
+        body { background-color: #0b0c10; color: #c5c6c7; overflow: hidden; height: 100vh; width: 100vw; display: flex; justify-content: center; align-items: center; }
+        #game-container { width: 100vw; height: 100vh; max-width: 1440px; max-height: 900px; background-color: #1f2833; border: 4px solid #45f3ff; box-shadow: 0 0 20px rgba(69, 243, 255, 0.3); position: relative; display: flex; flex-direction: column; }
+        .screen { display: none; width: 100%; height: 100%; position: absolute; top: 0; left: 0; flex-direction: column; padding: 20px; background-color: #0f1319; }
+        .screen.active { display: flex; }
+        #main-menu { justify-content: center; align-items: center; background: #0f1319; }
+        .game-title { font-size: 3.5rem; text-align: center; color: #45f3ff; text-shadow: 3px 3px 0px #0b0c10, 0 0 15px rgba(69, 243, 255, 0.6); margin-bottom: 40px; letter-spacing: 4px; line-height: 1.2; }
+        .game-title .subtitle { font-size: 1.8rem; color: #66fcf1; text-shadow: 2px 2px 0px #0b0c10; }
+        .menu-buttons { display: flex; flex-direction: column; gap: 15px; width: 300px; }
+        .menu-btn { background-color: #1f2833; color: #66fcf1; border: 2px solid #45f3ff; padding: 12px 20px; font-size: 1.1rem; font-weight: bold; cursor: pointer; transition: all 0.2s ease; text-transform: uppercase; }
+        .menu-btn:hover:not(.disabled) { background-color: #45f3ff; color: #0b0c10; box-shadow: 0 0 15px rgba(69, 243, 255, 0.6); transform: scale(1.03); }
+        .menu-btn.disabled { border-color: #444; color: #666; cursor: not-allowed; box-shadow: none; }
+        .creation-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 30px; margin-top: 20px; height: calc(100% - 100px); }
+        .creation-panel, .preview-panel { background: #151a22; border: 2px solid #1f2833; padding: 20px; border-radius: 4px; overflow-y: auto; }
+        .form-group { margin-bottom: 25px; }
+        .form-group label { display: block; color: #45f3ff; margin-bottom: 8px; font-weight: bold; }
+        .form-group input[type="text"] { width: 100%; background: #0b0c10; border: 2px solid #1f2833; color: #fff; padding: 10px; font-size: 1.1rem; }
+        .class-selector { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+        .class-opt { background: #0b0c10; color: #c5c6c7; border: 2px solid #1f2833; padding: 10px; cursor: pointer; font-weight: bold; text-align: center; }
+        .class-opt.active { border-color: #45f3ff; background: rgba(69, 243, 255, 0.1); color: #45f3ff; }
+        .color-selector { display: flex; gap: 15px; }
+        .color-opt { width: 40px; height: 40px; border: 2px solid #1f2833; cursor: pointer; border-radius: 4px; }
+        .color-opt.active { border-color: #fff; box-shadow: 0 0 10px #fff; }
+        .top-bar { display: flex; justify-content: space-between; background: #151a22; padding: 10px 20px; border: 2px solid #1f2833; margin-bottom: 10px; }
+        .game-layout { display: grid; grid-template-columns: 280px 1fr 340px; gap: 10px; height: calc(100% - 95px); overflow: hidden; }
+        aside, main { background: #11161d; border: 2px solid #1f2833; display: flex; flex-direction: column; overflow: hidden; }
+        .panel-header { background: #1f2833; color: #45f3ff; padding: 6px 12px; font-weight: bold; font-size: 0.9rem; text-transform: uppercase; border-bottom: 1px solid #151a22; }
+        .character-sheet { padding: 15px; display: flex; flex-direction: column; gap: 12px; }
+        .avatar-box { width: 70px; height: 70px; background: #0b0c10; border: 2px solid #45f3ff; margin: 0 auto 10px auto; display: flex; align-items: center; justify-content: center; }
+        .sprite-representation { font-size: 2.2rem; }
+        .bar-container { display: flex; flex-direction: column; gap: 3px; }
+        .bar-label { font-size: 0.8rem; display: flex; justify-content: space-between; }
+        .bar { width: 100%; height: 14px; background: #0b0c10; border: 1px solid #333; border-radius: 2px; overflow: hidden; }
+        .bar div { height: 100%; width: 0%; transition: width 0.3s ease; }
+        .hp-bar div { background: #ff3333; }
+        .mp-bar div { background: #3333ff; }
+        .xp-bar div { background: #33ff33; }
+        .stats-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; font-size: 0.85rem; background: #0b0c10; padding: 10px; border-radius: 3px; }
+        .equipment-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding: 12px; }
+        .eq-slot { aspect-ratio: 1; background: #0b0c10; border: 1px solid #1f2833; display: flex; align-items: center; justify-content: center; font-size: 1.4rem; cursor: pointer; }
+        #map-view-panel { flex: 1; padding: 15px; display: flex; flex-direction: column; gap: 15px; }
+        .map-header { background: #151a22; padding: 12px; border-left: 4px solid #45f3ff; }
+        .map-exploration-zone { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; flex: 1; min-height: 0; }
+        #minimap-container { background: #0b0c10; border: 2px solid #1f2833; display: grid; grid-template-columns: repeat(4, 1fr); grid-template-rows: repeat(3, 1fr); gap: 4px; padding: 8px; overflow-y: auto; }
+        .map-node { background: #151a22; border: 1px solid #333; display: flex; align-items: center; justify-content: center; font-size: 0.7rem; text-align: center; cursor: pointer; padding: 2px; }
+        .map-node.active { border-color: #45f3ff; background: rgba(69, 243, 255, 0.1); }
+        .interaction-zone { display: flex; flex-direction: column; gap: 10px; }
+        .npc-container { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; background: #0b0c10; padding: 10px; }
+        .npc-card { background: #151a22; padding: 10px; border: 1px solid #1f2833; cursor: pointer; display: flex; justify-content: space-between; align-items: center; }
+        .tab-container { display: flex; background: #151a22; }
+        .tab-btn { flex: 1; background: transparent; border: none; color: #c5c6c7; padding: 10px; cursor: pointer; font-weight: bold; font-size: 0.85rem; }
+        .tab-btn.active { color: #45f3ff; background: #11161d; border-bottom: 2px solid #45f3ff; }
+        .tab-content { display: none; flex: 1; flex-direction: column; padding: 10px; overflow-y: auto; }
+        .tab-content.active { display: flex; }
+        .inventory-grid, .shop-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; overflow-y: auto; }
+        .item-slot { aspect-ratio: 1; background: #0b0c10; border: 1px solid #1f2833; display: flex; align-items: center; justify-content: center; font-size: 1.4rem; cursor: pointer; position: relative; }
+        .item-slot .quantity { position: absolute; bottom: 2px; right: 4px; font-size: 0.7rem; color: #fff; background: rgba(0,0,0,0.6); padding: 0 3px; border-radius: 2px; }
+        .quest-card { background: #151a22; padding: 10px; border: 1px solid #1f2833; border-left: 3px solid #ffaa00; margin-bottom: 6px; font-size: 0.8rem; }
+        .game-log-container { height: 140px; border-top: 2px solid #1f2833; display: flex; flex-direction: column; }
+        .log-box { flex: 1; background: #07090c; padding: 8px; font-size: 0.8rem; overflow-y: auto; }
+        .log-entry { margin-bottom: 4px; } .log-system { color: #888; } .log-combat-p { color: #33ff33; } .log-combat-e { color: #ff3333; } .log-loot { color: #ffff33; }
+        #battle-screen { background: #0a0d14; }
+        .battle-arena { display: flex; justify-content: space-around; align-items: center; flex: 1; background: #10141d; }
+        .battle-actor { width: 250px; background: #151a22; border: 2px solid #1f2833; padding: 15px; border-radius: 4px; display: flex; flex-direction: column; gap: 10px; align-items: center; }
+        .battle-sprite { font-size: 4rem; margin: 20px 0; }
+        .battle-interface { height: 200px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+        .battle-actions { position: relative; background: #11161d; border: 2px solid #1f2833; padding: 10px; }
+        .action-row-main { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; height: 100%; }
+        .battle-btn { background: #151a22; color: #fff; border: 1px solid #1f2833; font-weight: bold; cursor: pointer; }
+        .battle-btn:hover { background: #45f3ff; color: #0b0c10; }
+        .battle-sub-panel { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: #11161d; z-index: 10; padding: 10px; display: flex; flex-direction: column; }
+        .battle-sub-panel.hidden { display: none; }
+        .sub-panel-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; overflow-y: auto; flex: 1; }
+        .floating-text { position: absolute; font-weight: bold; font-size: 1.5rem; animation: floatUp 0.8s ease-out forwards; z-index: 999; text-shadow: 2px 2px 0px #000; }
+        @keyframes floatUp { 0% { transform: translateY(0); opacity: 1; } 100% { transform: translateY(-50px); opacity: 0; } }
+        .shake { animation: screenShake 0.4s ease-in-out; }
+        @keyframes screenShake { 0%, 100% { transform: translateX(0); } 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }
+        .bottom-system-bar { display: flex; gap: 10px; margin-top: 10px; }
+        .system-btn { background: #151a22; border: 1px solid #1f2833; color: #c5c6c7; padding: 6px 12px; cursor: pointer; }
+        .modal-overlay { position: fixed; top:0; left:0; width:100vw; height:100vh; background: rgba(0,0,0,0.8); display: flex; justify-content: center; align-items: center; z-index: 1000; }
+        .modal-overlay.hidden { display: none; }
+        .modal-content { background: #151a22; border: 2px solid #45f3ff; padding: 25px; width: 450px; text-align: center; }
+        .action-btn { background: #1f2833; color: #45f3ff; border: 1px solid #45f3ff; padding: 8px 16px; cursor: pointer; margin-top: 15px; }
+    </style>
+</head>
+<body>
+    <div id="game-container">
+        <div id="main-menu" class="screen active">
+            <h1 class="game-title">RETRO RPG<br><span class="subtitle">Chronicles</span></h1>
+            <div class="menu-buttons">
+                <button id="btn-new-game" class="menu-btn">Criar Personagem</button>
+                <button id="btn-continue" class="menu-btn disabled" disabled>Continuar Jogo</button>
+                <button id="btn-settings" class="menu-btn">Configurações</button>
+                <button id="btn-achievements" class="menu-btn">Conquistas</button>
+                <button id="btn-credits" class="menu-btn">Créditos</button>
+            </div>
+        </div>
+
+        <div id="char-creation-screen" class="screen">
+            <h2>Criar Novo Herói</h2>
+            <div class="creation-grid">
+                <div class="creation-panel">
+                    <div class="form-group">
+                        <label for="char-name">Nome do Herói:</label>
+                        <input type="text" id="char-name" maxlength="16" placeholder="Nome...">
+                    </div>
+                    <div class="form-group">
+                        <label>Classe:</label>
+                        <div class="class-selector">
+                            <button class="class-opt active" data-class="Guerreiro">Guerreiro</button>
+                            <button class="class-opt" data-class="Mago">Mago</button>
+                            <button class="class-opt" data-class="Arqueiro">Arqueiro</button>
+                            <button class="class-opt" data-class="Paladino">Paladino</button>
+                            <button class="class-opt" data-class="Assassino">Assassino</button>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label>Cor da Roupa:</label>
+                        <div class="color-selector">
+                            <div class="color-opt active" data-color="#ff3333" style="background: #ff3333;"></div>
+                            <div class="color-opt" data-color="#3333ff" style="background: #3333ff;"></div>
+                            <div class="color-opt" data-color="#33ff33" style="background: #33ff33;"></div>
+                            <div class="color-opt" data-color="#ffff33" style="background: #ffff33;"></div>
+                            <div class="color-opt" data-color="#aa33ff" style="background: #aa33ff;"></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="preview-panel">
+                    <h3>Atributos Iniciais</h3>
+                    <div id="class-preview-stats" style="white-space: pre-line; margin: 15px 0; line-height: 1.6;"></div>
+                    <button id="btn-start-adventure" class="action-btn">Iniciar Aventura</button>
+                </div>
+            </div>
+            <button id="btn-back-menu" class="action-btn">Voltar</button>
+        </div>
+
+        <div id="main-game-screen" class="screen">
+            <div class="top-bar">
+                <div class="player-summary">
+                    <span id="hud-player-name">Hero</span>
+                    <span id="hud-player-level" class="badge">Nível 1</span>
+                    <span id="hud-player-gold" class="gold-text">🪙 0 PO</span>
+                </div>
+                <div class="location-summary">
+                    <span id="hud-current-location">📍 Cidade Inicial</span>
+                </div>
+            </div>
+
+            <div class="game-layout">
+                <aside class="sidebar-left">
+                    <div class="panel-header">Status</div>
+                    <div class="character-sheet">
+                        <div class="avatar-box"><div id="player-sprite" class="sprite-representation">🛡️</div></div>
+                        <div class="bar-container">
+                            <span class="bar-label">HP: <span id="lbl-hp">100/100</span></span>
+                            <div class="bar hp-bar"><div id="bar-hp-fill" style="width: 100%;"></div></div>
+                        </div>
+                        <div class="bar-container">
+                            <span class="bar-label">Mana: <span id="lbl-mp">50/50</span></span>
+                            <div class="bar mp-bar"><div id="bar-mp-fill" style="width: 100%;"></div></div>
+                        </div>
+                        <div class="bar-container">
+                            <span class="bar-label">XP: <span id="lbl-xp">0/100</span></span>
+                            <div class="bar xp-bar"><div id="bar-xp-fill" style="width: 0%;"></div></div>
+                        </div>
+                        <div class="stats-grid">
+                            <div>⚔️ Atq: <span id="stat-ataque">10</span></div>
+                            <div>🛡️ Def: <span id="stat-defesa">10</span></div>
+                            <div>⚡ Vel: <span id="stat-velocidade">10</span></div>
+                            <div>🎯 Crit: <span id="stat-critico">5%</span></div>
+                            <div>💨 Esq: <span id="stat-esquiva">5%</span></div>
+                            <div>🧠 Int: <span id="stat-inteligencia">10</span></div>
+                            <div>💪 For: <span id="stat-forca">10</span></div>
+                            <div>🍀 Srt: <span id="stat-sorte">10</span></div>
+                        </div>
+                    </div>
+                    <div class="panel-header">Equipamentos</div>
+                    <div class="equipment-grid">
+                        <div class="eq-slot" data-slot="arma" id="eq-arma">⚔️</div>
+                        <div class="eq-slot" data-slot="armadura" id="eq-armadura">👕</div>
+                        <div class="eq-slot" data-slot="capacete" id="eq-capacete">🪖</div>
+                        <div class="eq-slot" data-slot="escudo" id="eq-escudo">🛡️</div>
+                        <div class="eq-slot" data-slot="botas" id="eq-botas">🥾</div>
+                        <div class="eq-slot" data-slot="luvas" id="eq-luvas">🧤</div>
+                        <div class="eq-slot" data-slot="anel" id="eq-anel">💍</div>
+                        <div class="eq-slot" data-slot="colar" id="eq-colar">📿</div>
+                    </div>
+                </aside>
+
+                <main class="main-content">
+                    <div id="map-view-panel">
+                        <div class="map-header">
+                            <h3 id="map-title">Cidade Inicial</h3>
+                            <p id="map-description">Zona pacífica.</p>
+                        </div>
+                        <div class="map-exploration-zone">
+                            <div id="minimap-container"></div>
+                            <div class="interaction-zone">
+                                <div id="npc-list" class="npc-container"></div>
+                                <button id="btn-explore" class="action-btn" style="width:100%;">Explorar Área</button>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="game-log-container">
+                        <div class="panel-header">Log de Eventos</div>
+                        <div id="game-log" class="log-box"></div>
+                    </div>
+                </main>
+
+                <aside class="sidebar-right">
+                    <div class="tab-container">
+                        <button id="tab-inv-btn" class="tab-btn active">Itens</button>
+                        <button id="tab-qst-btn" class="tab-btn">Quests</button>
+                        <button id="tab-shp-btn" class="tab-btn">Loja</button>
+                    </div>
+                    <div id="tab-inventory" class="tab-content active">
+                        <select id="inv-filter-select" style="background:#0b0c10; color:#fff; border:1px solid #1f2833; padding:4px; margin-bottom:8px;">
+                            <option value="todos">Todos</option>
+                            <option value="equipamento">Equipamentos</option>
+                            <option value="consumivel">Consumíveis</option>
+                        </select>
+                        <div id="inventory-grid" class="inventory-grid"></div>
+                    </div>
+                    <div id="tab-quests" class="tab-content">
+                        <div id="quests-list"></div>
+                    </div>
+                    <div id="tab-shop" class="tab-content">
+                        <div id="shop-name" style="margin-bottom:8px; font-weight:bold; color:#45f3ff;">Loja fechada</div>
+                        <div id="shop-items-grid" class="shop-grid"></div>
+                    </div>
+                </aside>
+            </div>
+            <div class="bottom-system-bar">
+                <button id="btn-save-game" class="system-btn">💾 Salvar</button>
+                <button id="btn-return-menu" class="system-btn">🚪 Menu</button>
+            </div>
+        </div>
+
+        <div id="battle-screen" class="screen">
+            <div class="battle-arena">
+                <div class="battle-actor">
+                    <h3 id="battle-player-name">Jogador</h3>
+                    <div id="battle-player-class" class="badge">Classe</div>
+                    <div class="bar-container" style="width:100%;">
+                        <span>HP: <span id="battle-player-hp-txt">100/100</span></span>
+                        <div class="bar hp-bar"><div id="battle-p-hp-fill"></div></div>
+                    </div>
+                    <div class="bar-container" style="width:100%;">
+                        <span>MP: <span id="battle-player-mp-txt">50/50</span></span>
+                        <div class="bar mp-bar"><div id="battle-p-mp-fill"></div></div>
+                    </div>
+                    <div id="battle-player-visual" class="battle-sprite">🛡️</div>
+                </div>
+                <div style="font-size:2rem; font-weight:bold; color:#45f3ff;">VS</div>
+                <div class="battle-actor">
+                    <h3 id="battle-enemy-name">Monstro</h3>
+                    <div id="battle-enemy-level" class="badge">Nível 1</div>
+                    <div class="bar-container" style="width:100%;">
+                        <span>HP: <span id="battle-enemy-hp-txt">100/100</span></span>
+                        <div class="bar hp-bar"><div id="battle-e-hp-fill"></div></div>
+                    </div>
+                    <div id="battle-enemy-visual" class="battle-sprite">👾</div>
+                </div>
+            </div>
+            <div class="battle-interface">
+                <div class="battle-actions">
+                    <div class="action-row-main">
+                        <button id="battle-btn-attack" class="battle-btn">⚔️ Atacar</button>
+                        <button id="battle-btn-magic" class="battle-btn">🔮 Magia</button>
+                        <button id="battle-btn-items" class="battle-btn">🎒 Itens</button>
+                        <button id="battle-btn-defend" class="battle-btn">🛡️ Defender</button>
+                        <button id="battle-btn-flee" class="battle-btn" style="grid-column: 1/3;">🏃 Fugir</button>
+                    </div>
+                    <div id="battle-sub-panel" class="battle-sub-panel hidden">
+                        <div style="display:flex; justify-content:space-between; margin-bottom:8px;">
+                            <span id="battle-sub-panel-title">Opções</span>
+                            <button id="battle-btn-sub-back" style="background:none; border:none; color:#ff3333; cursor:pointer; font-weight:bold;">X</button>
+                        </div>
+                        <div id="battle-sub-panel-list" class="sub-panel-grid"></div>
+                    </div>
+                </div>
+                <div class="battle-log-pane" style="background:#07090c; border:1px solid #1f2833; display:flex; flex-direction:column;">
+                    <div class="panel-header">Histórico</div>
+                    <div id="battle-log" class="log-box" style="flex:1;"></div>
+                </div>
+            </div>
+        </div>
+
+        <div id="modal-overlay" class="modal-overlay hidden">
+            <div class="modal-content">
+                <h3 id="modal-title">Título</h3>
+                <p id="modal-body" style="margin-top:10px; font-size:0.9rem; color:#aaa;"></p>
+                <button id="modal-close-btn" class="action-btn">Fechar</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const Utils = {
+            randomRange: (min, max) => Math.floor(Math.random() * (max - min + 1)) + min,
+            chance: (pct) => Math.random() * 100 <= pct,
+            shakeElement: (id) => {
+                const el = document.getElementById(id);
+                if (el) { el.classList.add('shake'); setTimeout(() => el.classList.remove('shake'), 400); }
+            },
+            createFloatingText: (el, txt, col) => {
+                if (!el) return; const rect = el.getBoundingClientRect();
+                const container = document.getElementById('game-container');
+                const div = document.createElement('div'); div.className = 'floating-text';
+                div.innerText = txt; div.style.color = col;
+                div.style.left = `${rect.left + (rect.width/2) - container.getBoundingClientRect().left}px`;
+                div.style.top = `${rect.top - container.getBoundingClientRect().top}px`;
+                container.appendChild(div); setTimeout(() => div.remove(), 800);
+            },
+            deepClone: (obj) => JSON.parse(JSON.stringify(obj))
+        };
+
+        const ItemDatabase = { weapons: [], armors: [], general: [] };
+        function initDatabase() {
+            const rarities = ['Comum', 'Incomum', 'Rara', 'Épica', 'Lendária', 'Mítica'];
+            const wTypes = ['Espada', 'Cajado', 'Arco', 'Maça', 'Adaga'];
+            for(let i=1; i<=55; i++) {
+                let r = rarities[Math.floor(i/11)] || 'Mítica';
+                let t = wTypes[i % wTypes.length];
+                ItemDatabase.weapons.push({ id: `w_${i}`, name: `${t} de Nível ${i}`, type: 'arma', rarity: r, stats: { ataque: i*3, inteligencia: t==='Cajado'?i*2:0, velocidade: t==='Adaga'?5:0, critico: 5 }, price: i*20, icon: '⚔️', description: 'Uma arma de combate.' });
+            }
+            const aTypes = ['armadura', 'capacete', 'escudo', 'botas', 'luvas'];
+            for(let i=1; i<=45; i++) {
+                let r = rarities[Math.floor(i/10)] || 'Mítica';
+                let t = aTypes[i % aTypes.length];
+                ItemDatabase.armors.push({ id: `a_${i}`, name: `Defesa ${t.toUpperCase()} +${i}`, type: t, rarity: r, stats: { defesa: i*2, hp: i*6 }, price: i*25, icon: '🛡️' });
+            }
+            for(let i=1; i<=10; i++) {
+                ItemDatabase.general.push({ id: `i_hp_${i}`, name: `Poção de Vida P${i}`, type: 'consumivel', effect: 'cura_hp', value: i*40, price: i*10, icon: '🧪' });
+                ItemDatabase.general.push({ id: `i_mp_${i}`, name: `Poção de Mana P${i}`, type: 'consumivel', effect: 'cura_mp', value: i*25, price: i*10, icon: '💧' });
+            }
+            for(let i=1; i<=30; i++) {
+                ItemDatabase.general.push({ id: `i_food_${i}`, name: `Ração de Viagem #${i}`, type: 'consumivel', effect: 'cura_hp', value: 20, price: 5, icon: '🍖' });
+                ItemDatabase.general.push({ id: `i_mat_${i}`, name: `Minério Incomum #${i}`, type: 'material', price: 8, icon: '🪵' });
+            }
+        }
+        function getItemById(id) { return ItemDatabase.weapons.find(w=>w.id===id) || ItemDatabase.armors.find(a=>a.id===id) || ItemDatabase.general.find(g=>g.id===id); }
+
+        const EnemyDatabase = {
+            regular: {
+                "Cidade Inicial": [{ name: "Slime Azul", hp: 35, ataque: 6, defesa: 2, xp: 15, ouro: 8, drops: ["i_hp_1"], icon: "💧" }],
+                "Floresta": [{ name: "Goblin Saqueador", hp: 60, ataque: 12, defesa: 4, xp: 35, ouro: 20, drops: ["w_1"], icon: "🧌" }],
+                "Campo": [{ name: "Lobo do Campo", hp: 50, ataque: 14, defesa: 2, xp: 30, ouro: 15, drops: ["i_food_1"], icon: "🐺" }],
+                "Caverna": [{ name: "Troglodita", hp: 100, ataque: 18, defesa: 8, xp: 60, ouro: 35, drops: ["i_mat_2"], icon: "👹" }],
+                "Montanha": [{ name: "Troll da Montanha", hp: 180, ataque: 26, defesa: 12, xp: 110, ouro: 60, drops: ["a_3"], icon: "🧌" }],
+                "Deserto": [{ name: "Víbora de Areia", hp: 120, ataque: 32, defesa: 8, xp: 130, ouro: 75, drops: ["i_hp_3"], icon: "🐍" }],
+                "Pântano": [{ name: "Bruxa do Brejo", hp: 160, ataque: 40, defesa: 10, xp: 200, ouro: 120, drops: ["i_mp_3"], icon: "🧙‍♀️" }],
+                "Ruínas": [{ name: "Esqueleto Soldado", hp: 190, ataque: 46, defesa: 22, xp: 280, ouro: 160, drops: ["w_10"], icon: "💀" }],
+                "Castelo": [{ name: "Cavaleiro Negro", hp: 350, ataque: 64, defesa: 40, xp: 500, ouro: 280, drops: ["a_15"], icon: "♞" }],
+                "Templo": [{ name: "Cultista decaído", hp: 400, ataque: 75, defesa: 32, xp: 700, ouro: 380, drops: ["w_22"], icon: "👤" }],
+                "Vulcão": [{ name: "Glaive de Fogo", hp: 550, ataque: 95, defesa: 45, xp: 1100, ouro: 550, drops: ["i_mat_10"], icon: "🔥" }],
+                "Bosque Encantado": [{ name: "Ancião Místico", hp: 750, ataque: 115, defesa: 60, xp: 1800, ouro: 850, drops: ["w_45"], icon: "🪵" }]
+            },
+            bosses: {
+                "Rei Goblin": { name: "Rei Goblin", hp: 250, ataque: 25, defesa: 12, xp: 500, ouro: 300, skill: "Esmagar", icon: "👑🧌" },
+                "Dragão Vermelho": { name: "Dragão Vermelho", hp: 1200, ataque: 130, defesa: 80, xp: 5000, ouro: 2500, skill: "Chamas", icon: "🐉" },
+                "Necromante Supremo": { name: "Necromante Supremo", hp: 2500, ataque: 190, defesa: 110, xp: 15000, ouro: 6000, skill: "Dreno", icon: "🧙‍♂️" },
+                "Guardião do Cristal": { name: "Guardião do Cristal", hp: 5000, ataque: 280, defesa: 200, xp: 35000, ouro: 12000, skill: "Pulso", icon: "💎" },
+                "Lorde das Sombras": { name: "Lorde das Sombras", hp: 12000, ataque: 450, defesa: 320, xp: 80000, ouro: 30000, skill: "Eclipse", icon: "👤" },
+                "Rei Corrompido": { name: "Rei Corrompido", hp: 30000, ataque: 850, defesa: 500, xp: 250000, ouro: 100000, skill: "Fim", icon: "👑💀" }
+            }
+        };
+
+        const QuestsDatabase = [];
+        function initQuests() {
+            const locs = ["Cidade Inicial", "Floresta", "Campo", "Caverna", "Montanha", "Deserto", "Pântano", "Ruínas", "Castelo", "Templo", "Vulcão", "Bosque Encantado"];
+            locs.forEach((l, idx) => {
+                QuestsDatabase.push({ id: `q_p_${idx}`, title: `Capítulo: ${l}`, type: 'Principal', description: `Explore a região de ${l}.`, targetType: 'explore', targetLocation: l, targetCount: 3, rewardXp: (idx+1)*250, rewardGold: (idx+1)*100, status: idx===0?'disponivel':'bloqueada' });
+            });
+            for(let i=1; i<=50; i++) {
+                QuestsDatabase.push({ id: `q_s_${i}`, title: `Caçada Paralela #${i}`, type: 'Caçada', description: 'Elimine monstros selvagens.', targetType: 'kill', targetName: 'Slime', targetCount: 2, rewardXp: i*40, rewardGold: i*30, status: 'disponivel' });
+            }
+        }
+
+        const MapSystem = {
+            currentLocation: "Cidade Inicial",
+            regions: [
+                { name: "Cidade Inicial", desc: "Vila inicial segura.", danger: 1 }, { name: "Floresta", desc: "Matas cheias de Goblins.", danger: 2 },
+                { name: "Campo", desc: "Planícies abertas.", danger: 3 }, { name: "Caverna", desc: "Minas profundas perigosas.", danger: 4 },
+                { name: "Montanha", desc: "Picos congelantes de Trolls.", danger: 5 }, { name: "Deserto", desc: "Calor escaldante e dunas.", danger: 6 },
+                { name: "Pântano", desc: "Charco tóxico venenoso.", danger: 7 }, { name: "Ruínas", desc: "Celas abandonadas mortas.", danger: 8 },
+                { name: "Castelo", desc: "Fortaleza de cavaleiros.", danger: 9 }, { name: "Templo", desc: "Santuário profanado.", danger: 10 },
+                { name: "Vulcão", desc: "Fogo, magma e elementais.", danger: 11 }, { name: "Bosque Encantado", desc: "Magia pura e anciões.", danger: 12 }
+            ],
+            changeLocation: function(name) {
+                if(!this.regions.some(r=>r.name===name)) return;
+                this.currentLocation = name; UI.log(`Viajou para: **${name}**`, "system");
+                UI.refreshAll(); Player.checkQuestExploration(name);
+            },
+            getCurrentRegion: function() { return this.regions.find(r=>r.name===this.currentLocation); }
+        };
+
+        const Player = {
+            name: "Herói", classe: "Guerreiro", color: "#ff3333", nivel: 1, xp: 0, xpNecessario: 100, ouro: 200, hp: 120, hpMax: 120, mana: 40, manaMax: 40,
+            ataque: 12, defesa: 8, velocidade: 10, critico: 5, esquiva: 5, inteligencia: 5, forca: 12, sorte: 8,
+            equipment: { arma: null, armadura: null, capacete: null, escudo: null, botas: null, luvas: null, anel: null, colar: null },
+            inventory: [], activeQuests: [], completedQuestsIds: [], achievementsUnlocked: [],
+            magias: [{ name: "Bola de Fogo", manaCost: 15, baseDmg: 35, element: "Fogo" }, { name: "Cura", manaCost: 20, baseDmg: -45, element: "Sagrado" }],
+
+            init: function(name, cl, col) {
+                this.name = name; this.classe = cl; this.color = col; this.nivel=1; this.xp=0; this.ouro=200;
+                this.inventory=[]; this.activeQuests=[]; this.completedQuestsIds=[]; this.achievementsUnlocked=[];
+                if(cl==="Guerreiro"){ this.hpMax=150; this.manaMax=30; this.ataque=15; this.defesa=12; }
+                else { this.hpMax=100; this.manaMax=100; this.ataque=6; this.inteligencia=18; }
+                this.hp = this.hpMax; this.mana = this.manaMax;
+                this.addItem("i_hp_1", 3); this.addItem("i_mp_1", 2); this.addItem("w_1", 1);
+                this.syncQuests();
+            },
+            syncQuests: function() {
+                QuestsDatabase.forEach(q => {
+                    if (q.status === "disponivel" && !this.activeQuests.find(aq=>aq.id===q.id) && !this.completedQuestsIds.includes(q.id)) {
+                        this.activeQuests.push({ id: q.id, progress: 0 });
+                    }
+                });
+            },
+            addItem: function(id, qty=1) {
+                const item = getItemById(id); if(!item) return;
+                const inv = this.inventory.find(i=>i.id===id);
+                if(inv && item.type!=='arma' && item.type!=='armadura') inv.qty += qty; else this.inventory.push({ id: id, qty: qty });
+            },
+            removeItem: function(id, qty=1) {
+                const inv = this.inventory.find(i=>i.id===id); if(!inv) return;
+                inv.qty -= qty; if(inv.qty<=0) this.inventory = this.inventory.filter(i=>i.id!==id);
+            },
+            gainXp: function(amt) {
+                this.xp += amt; UI.log(`+${amt} EXP`, "loot");
+                if(this.xp>=this.xpNecessario) {
+                    this.nivel++; this.xp = 0; this.xpNecessario = Math.floor(this.xpNecessario*1.5);
+                    this.hpMax += 25; this.manaMax += 15; this.ataque += 4; this.defesa += 3;
+                    this.hp = this.hpMax; this.mana = this.manaMax;
+                    UI.log(`✨ **LEVEL UP! Nível ${this.nivel}**`, "system");
+                    AchievementsSystem.check();
+                }
+            },
+            getEffectiveStats: function() {
+                let s = { ataque: this.ataque, defesa: this.defesa, hp: this.hpMax, inteligencia: this.inteligencia, velocidade: this.velocidade, critico: this.critico, esquiva: this.esquiva, sorte: this.sorte, forca: this.forca };
+                for(let slot in this.equipment) {
+                    if(this.equipment[slot]) {
+                        let item = getItemById(this.equipment[slot]);
+                        if(item && item.stats) { for(let k in item.stats) s[k] += item.stats[k]; }
+                    }
+                }
+                return s;
+            },
+            checkQuestExploration: function(loc) {
+                this.activeQuests.forEach(aq => {
+                    let o = QuestsDatabase.find(q=>q.id===aq.id);
+                    if(o && o.targetType==='explore' && o.targetLocation===loc) {
+                        aq.progress++; if(aq.progress>=o.targetCount) this.completeQuest(aq.id);
+                    }
+                });
+            },
+            checkQuestKill: function(mName) {
+                this.activeQuests.forEach(aq => {
+                    let o = QuestsDatabase.find(q=>q.id===aq.id);
+                    if(o && o.targetType==='kill' && mName.includes(o.targetName)) {
+                        aq.progress++; if(aq.progress>=o.targetCount) this.completeQuest(aq.id);
+                    }
+                });
+            },
+            completeQuest: function(id) {
+                this.activeQuests = this.activeQuests.filter(aq=>aq.id!==id); this.completedQuestsIds.push(id);
+                let o = QuestsDatabase.find(q=>q.id===id);
+                if(o) { this.ouro += o.rewardGold; this.gainXp(o.rewardXp); UI.log(`Quest Concluída: **${o.title}**`, "loot"); }
+                this.syncQuests();
+            }
+        };
+
+        const InventorySystem = {
+            equipItem: function(id) {
+                let item = getItemById(id); if(!item) return; let slot = item.type;
+                if(Player.equipment[slot]) this.unequipItem(slot);
+                Player.removeItem(id, 1); Player.equipment[slot] = id;
+                UI.log(`Equipou ${item.name}`, "system"); UI.refreshAll();
+            },
+            unequipItem: function(slot) {
+                let id = Player.equipment[slot]; if(!id) return;
+                Player.equipment[slot] = null; Player.addItem(id, 1);
+                UI.log(`Desequipou ${getItemById(id).name}`, "system"); UI.refreshAll();
+            },
+            useConsumable: function(id) {
+                let item = getItemById(id); if(!item) return;
+                if(item.effect==='cura_hp') { Player.hp = Math.min(Player.getEffectiveStats().hp, Player.hp + item.value); UI.log(`Curou +${item.value} HP`, "loot"); }
+                if(item.effect==='cura_mp') { Player.mana = Math.min(Player.manaMax, Player.mana + item.value); UI.log(`Recuperou +${item.value} MP`, "loot"); }
+                Player.removeItem(id, 1); UI.refreshAll();
+            }
+        };
+
+        const BattleSystem = {
+            active: false, enemy: null, turn: "player", def: false,
+            startBattle: function(ed) {
+                this.active = true; this.enemy = Utils.deepClone(ed); this.enemy.maxHp = ed.hp; this.turn = "player"; this.def = false;
+                document.getElementById('battle-log').innerHTML = ''; UI.switchScreen('battle-screen');
+                this.logBattle(`💥 Batalha iniciada contra **${this.enemy.name}**!`, "system"); this.updateUI();
+            },
+            logBattle: function(t, type) {
+                const b = document.getElementById('battle-log'); if(!b) return;
+                let c = type==="player"?"log-combat-p":type==="enemy"?"log-combat-e":"log-system";
+                b.innerHTML += `<div class="${c}">${t}</div>`; b.scrollTop = b.scrollHeight;
+            },
+            updateUI: function() {
+                let eff = Player.getEffectiveStats();
+                document.getElementById('battle-player-name').innerText = Player.name;
+                document.getElementById('battle-player-class').innerText = Player.classe;
+                document.getElementById('battle-player-hp-txt').innerText = `${Player.hp}/${eff.hp}`;
+                document.getElementById('battle-player-mp-txt').innerText = `${Player.mana}/${Player.manaMax}`;
+                document.getElementById('battle-p-hp-fill').style.width = `${(Player.hp/eff.hp)*100}%`;
+                document.getElementById('battle-p-mp-fill').style.width = `${(Player.mana/Player.manaMax)*100}%`;
+                document.getElementById('battle-enemy-name').innerText = this.enemy.name;
+                document.getElementById('battle-enemy-hp-txt').innerText = `${this.enemy.hp}/${this.enemy.maxHp}`;
+                document.getElementById('battle-e-hp-fill').style.width = `${(this.enemy.hp/this.enemy.maxHp)*100}%`;
+                document.getElementById('battle-sub-panel').classList.add('hidden');
+            },
+            executeAttack: function() {
+                if(this.turn!=="player"||!this.active) return;
+                let dmg = Math.max(1, Player.getEffectiveStats().ataque - this.enemy.defesa);
+                this.enemy.hp = Math.max(0, this.enemy.hp - dmg);
+                Utils.shakeElement('battle-enemy-visual'); Utils.createFloatingText(document.getElementById('battle-enemy-visual'), dmg, "#ff3333");
+                this.logBattle(`⚔️ Você causou **${dmg} de dano**!`, "player");
+                if(this.enemy.hp<=0) this.win(); else this.endTurn();
+            },
+            executeMagic: function(mName) {
+                let m = Player.magias.find(x=>x.name===mName); if(!m || Player.mana<m.manaCost) return;
+                Player.mana -= m.manaCost;
+                if(m.baseDmg<0) {
+                    Player.hp = Math.min(Player.getEffectiveStats().hp, Player.hp + Math.abs(m.baseDmg));
+                    this.logBattle(`🔮 Curou **${Math.abs(m.baseDmg)} HP**`, "player");
+                } else {
+                    let dmg = m.baseDmg + Player.getEffectiveStats().inteligencia;
+                    this.enemy.hp = Math.max(0, this.enemy.hp - dmg);
+                    Utils.createFloatingText(document.getElementById('battle-enemy-visual'), `${dmg} 🔮`, "#aa33ff");
+                    this.logBattle(`🔮 Lançou feitiço causando **${dmg} de dano**!`, "player");
+                }
+                if(this.enemy.hp<=0 && m.baseDmg>0) this.win(); else this.endTurn();
+            },
+            executeDefend: function() { this.def = true; this.logBattle("🛡️ Entrou em posição defensiva.", "player"); this.endTurn(); },
+            executeFlee: function() { UI.log("Fugiu do combate.", "system"); this.exit(); },
+            endTurn: function() { this.turn = "enemy"; this.updateUI(); setTimeout(()=>this.enemyTurn(), 1000); },
+            enemyTurn: function() {
+                if(!this.active) return;
+                let dmg = Math.max(1, this.enemy.ataque - (Player.getEffectiveStats().defesa * (this.def?2:1)));
+                Player.hp = Math.max(0, Player.hp - dmg);
+                Utils.shakeElement('battle-player-visual'); Utils.createFloatingText(document.getElementById('battle-player-visual'), `-${dmg}`, "#ff3333");
+                this.logBattle(`💥 Monstro atacou e causou **${dmg} de dano**!`, "enemy");
+                this.def = false;
+                if(Player.hp<=0) this.lose(); else { this.turn = "player"; this.updateUI(); }
+            },
+            win: function() {
+                this.active = false; Player.ouro += this.enemy.ouro; Player.gainXp(this.enemy.xp); Player.checkQuestKill(this.enemy.name);
+                if(this.enemy.drops) this.enemy.drops.forEach(d=>Player.addItem(d, 1));
+                this.logBattle("🏆 Vitória!", "player"); setTimeout(()=>this.exit(), 1500);
+            },
+            lose: function() {
+                this.active = false; alert("Derrotado! Retornando à base."); Player.hp = Math.floor(Player.getEffectiveStats().hp*0.5);
+                MapSystem.currentLocation = "Cidade Inicial"; this.exit();
+            },
+            exit: function() { this.active = false; UI.switchScreen('main-game-screen'); UI.refreshAll(); SaveSystem.saveGame(); }
+        };
+
+        const ShopSystem = {
+            openShop: function(npc) {
+                const grid = document.getElementById('shop-items-grid'); if(!grid) return; grid.innerHTML = '';
+                document.getElementById('shop-name').innerText = `Loja de Fornecimentos: ${npc}`;
+                let list = npc==="Ferreiro"?["w_1","w_5","a_1","a_2"]:["i_hp_1","i_mp_1","i_food_1"];
+                list.forEach(id=>{
+                    let item = getItemById(id); if(!item) return;
+                    let div = document.createElement('div'); div.className='item-slot'; div.innerHTML = item.icon;
+                    div.title = `${item.name} (${item.price} PO)`; div.onclick = () => {
+                        if(Player.ouro>=item.price){ Player.ouro-=item.price; Player.addItem(id,1); UI.log(`Comprou ${item.name}`, "loot"); UI.refreshAll(); }
+                    };
+                    grid.appendChild(div);
+                });
+                UI.activateSidebarTab('tab-shp-btn','tab-shop');
+            }
+        };
+
+        const SaveSystem = {
+            slotName: "SingleFileRPG_Save",
+            saveGame: function() {
+                let payload = { player: { name: Player.name, cl: Player.classe, col: Player.color, lvl: Player.nivel, xp: Player.xp, gold: Player.ouro, hp: Player.hp, eq: Player.equipment, inv: Player.inventory, qsts: Player.completedQuestsIds, ach: Player.achievementsUnlocked }, loc: MapSystem.currentLocation };
+                localStorage.setItem(this.slotName, JSON.stringify(payload)); UI.log("💾 Jogo salvo automaticamente.", "system");
+            },
+            hasSave: function() { return localStorage.getItem(this.slotName) !== null; },
+            loadGame: function() {
+                let raw = localStorage.getItem(this.slotName); if(!raw) return false;
+                try {
+                    let d = JSON.parse(raw); Player.init(d.player.name, d.player.cl, d.player.col);
+                    Player.nivel = d.player.lvl; Player.xp = d.player.xp; Player.ouro = d.player.gold; Player.hp = d.player.hp;
+                    Player.equipment = d.player.eq; Player.inventory = d.player.inv; Player.completedQuestsIds = d.player.qsts; Player.achievementsUnlocked = d.player.ach;
+                    MapSystem.currentLocation = d.loc; return true;
+                } catch(e) { return false; }
+            }
+        };
+
+        const UI = {
+            log: function(t, type) {
+                const box = document.getElementById('game-log'); if(!box) return;
+                box.innerHTML += `<div class="log-entry log-${type}">${t.replace(/\*\*(.*?)\*\//g, '<strong>$1</strong>')}</div>`;
+                box.scrollTop = box.scrollHeight;
+            },
+            switchScreen: function(id) { document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active')); document.getElementById(id)?.classList.add('active'); },
+            activateSidebarTab: function(bId, tId) { document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active')); document.querySelectorAll('.tab-content').forEach(c=>c.classList.remove('active')); document.getElementById(bId)?.classList.add('active'); document.getElementById(tId)?.classList.add('active'); },
+            refreshAll: function() {
+                let eff = Player.getEffectiveStats();
+                document.getElementById('hud-player-name').innerText = Player.name;
+                document.getElementById('hud-player-level').innerText = `Nível ${Player.nivel}`;
+                document.getElementById('hud-player-gold').innerText = `🪙 ${Player.ouro} PO`;
+                document.getElementById('hud-current-location').innerText = `📍 ${MapSystem.currentLocation}`;
+                document.getElementById('lbl-hp').innerText = `${Player.hp}/${eff.hp}`;
+                document.getElementById('lbl-mp').innerText = `${Player.mana}/${Player.manaMax}`;
+                document.getElementById('lbl-xp').innerText = `${Player.xp}/${Player.xpNecessario}`;
+                document.getElementById('bar-hp-fill').style.width = `${(Player.hp/eff.hp)*100}%`;
+                document.getElementById('bar-mp-fill').style.width = `${(Player.mana/Player.manaMax)*100}%`;
+                document.getElementById('bar-xp-fill').style.width = `${(Player.xp/Player.xpNecessario)*100}%`;
+                document.getElementById('stat-ataque').innerText = eff.ataque;
+                document.getElementById('stat-defesa').innerText = eff.defesa;
+                document.getElementById('stat-velocidade').innerText = eff.velocidade;
+                document.getElementById('stat-critico').innerText = `${eff.critico}%`;
+                document.getElementById('stat-esquiva').innerText = `${eff.esquiva}%`;
+                document.getElementById('stat-inteligencia').innerText = eff.inteligencia;
+                document.getElementById('player-sprite').style.color = Player.color;
+
+                for(let slot in Player.equipment) {
+                    let id = Player.equipment[slot]; let el = document.getElementById(`eq-${slot}`);
+                    if(el) el.innerText = id ? getItemById(id).icon : { arma: '⚔️', armadura: '👕', capacete: '🪖', escudo: '🛡️', botas: '🥾', luvas: '🧤', anel: '💍', colar: '📿' }[slot];
+                }
+                const mini = document.getElementById('minimap-container'); if(mini) {
+                    mini.innerHTML = ''; MapSystem.regions.forEach(r=>{
+                        let d = document.createElement('div'); d.className=`map-node ${r.name===MapSystem.currentLocation?'active':''}`; d.innerText = r.name.substring(0,6);
+                        d.onclick = () => MapSystem.changeLocation(r.name); mini.appendChild(d);
+                    });
+                }
+                const npcBox = document.getElementById('npc-list'); if(npcBox) {
+                    npcBox.innerHTML = ''; let arr = MapSystem.currentLocation==="Cidade Inicial"?["Ferreiro","Alquimista","Rei"]:["Camponeses"];
+                    arr.forEach(n=>{
+                        let d = document.createElement('div'); d.className='npc-card'; d.innerHTML=`<span>👤 ${n}</span>`; d.onclick=()=>this.interactWithNpc(n); npcBox.appendChild(d);
+                    });
+                }
+                const grid = document.getElementById('inventory-grid'); if(grid) {
+                    grid.innerHTML = ''; Player.inventory.forEach(i=>{
+                        let item = getItemById(i.id); if(!item) return;
+                        let div = document.createElement('div'); div.className=`item-slot rarity-${item.rarity.toLowerCase()}`; div.innerHTML = `${item.icon}<span class="quantity">${i.qty}</span>`;
+                        div.onclick = () => { if(item.type==='consumivel') InventorySystem.useConsumable(item.id); else InventorySystem.equipItem(item.id); };
+                        div.ondblclick = () => ShopSystem.sellItem(item.id); grid.appendChild(div);
+                    });
+                }
+                const qBox = document.getElementById('quests-list'); if(qBox) {
+                    qBox.innerHTML = ''; Player.activeQuests.forEach(aq=>{
+                        let q = QuestsDatabase.find(x=>x.id===aq.id); if(q) qBox.innerHTML += `<div class="quest-card"><strong>${q.title}</strong><br>${q.description} (${aq.progress}/${q.targetCount})</div>`;
+                    });
+                }
+            },
+            interactWithNpc: function(n) {
+                let txt = n==="Ferreiro"?"🔨 'Precisa de espadas afiadas?'":n==="Alquimista"?"🧪 'Minhas poções vão te manter vivo.'":"👑 'Salva o reino das trevas, herói.'";
+                let act = (n==="Ferreiro"||n==="Alquimista")?()=>ShopSystem.openShop(n):null; this.showModal(`Npc ${n}`, txt, act);
+            },
+            showModal: function(t, b, cb) {
+                document.getElementById('modal-overlay').classList.remove('hidden'); document.getElementById('modal-title').innerText=t; document.getElementById('modal-body').innerText=b;
+                document.getElementById('modal-close-btn').onclick = () => { document.getElementById('modal-overlay').classList.add('hidden'); if(cb) cb(); };
+            }
+        };
+
+        const AchievementsSystem = {
+            database: [{ id: 'a1', title: 'Recruta do Reino', check: ()=>Player.nivel>=2 }, { id: 'a2', title: 'Cavaleiro de Ouro', check: ()=>Player.ouro>=500 }],
+            check: function() { this.database.forEach(a=>{ if(!Player.achievementsUnlocked.includes(a.id)&&a.check()){ Player.achievementsUnlocked.push(a.id); UI.log(`🏆 **CONQUISTA:** ${a.title}`, "loot"); } }); }
+        };
+
+        document.addEventListener("DOMContentLoaded", () => {
+            initDatabase(); initQuests();
+            if(SaveSystem.hasSave()) { const b = document.getElementById('btn-continue'); b.classList.remove('disabled'); b.removeAttribute('disabled'); }
+            document.getElementById('btn-new-game').onclick = () => { UI.switchScreen('char-creation-screen'); document.getElementById('class-preview-stats').innerText = "⚔️ Guerreiro\nHP: 150\nAtaque: 15\nDefesa: 12"; };
+            document.getElementById('btn-continue').onclick = () => { if(SaveSystem.loadGame()){ UI.switchScreen('main-game-screen'); UI.refreshAll(); } };
+            document.getElementById('btn-start-adventure').onclick = () => {
+                let n = document.getElementById('char-name').value.trim() || "Herói";
+                let cl = document.querySelector('.class-opt.active').dataset.class;
+                let col = document.querySelector('.color-opt.active').dataset.color;
+                Player.init(n, cl, col); UI.switchScreen('main-game-screen'); UI.refreshAll();
+            };
+            document.getElementById('tab-inv-btn').onclick = () => UI.activateSidebarTab('tab-inv-btn', 'tab-inventory');
+            document.getElementById('tab-qst-btn').onclick = () => UI.activateSidebarTab('tab-qst-btn', 'tab-quests');
+            document.getElementById('tab-shp-btn').onclick = () => UI.activateSidebarTab('tab-shp-btn', 'tab-shop');
+            document.getElementById('btn-explore').onclick = () => {
+                let pool = EnemyDatabase.regular[MapSystem.currentLocation];
+                if(pool) BattleSystem.startBattle(pool[Utils.randomRange(0, pool.length-1)]);
+            };
+            document.getElementById('battle-btn-attack').onclick = () => BattleSystem.executeAttack();
+            document.getElementById('battle-btn-defend').onclick = () => BattleSystem.executeDefend();
+            document.getElementById('battle-btn-flee').onclick = () => BattleSystem.executeFlee();
+            document.getElementById('battle-btn-magic').onclick = () => {
+                let grid = document.getElementById('battle-sub-panel-list'); grid.innerHTML = '';
+                Player.magias.forEach(m=>{
+                    let b = document.createElement('button'); b.className='battle-btn'; b.innerText=`${m.name} (${m.manaCost}MP)`;
+                    b.onclick = () => BattleSystem.executeMagic(m.name); grid.appendChild(b);
+                });
+                document.getElementById('battle-sub-panel').classList.remove('hidden');
+            };
+            document.getElementById('battle-btn-items').onclick = () => {
+                let grid = document.getElementById('battle-sub-panel-list'); grid.innerHTML = '';
+                let list = Player.inventory.filter(x=>getItemById(x.id).type==='consumivel');
+                if(list.length===0) grid.innerHTML = '<div style="color:#444; padding:10px;">Sem consumíveis</div>';
+                list.forEach(i=>{
+                    let b = document.createElement('button'); b.className='battle-btn'; b.innerText=`${getItemById(i.id).name} x${i.qty}`;
+                    b.onclick = () => { InventorySystem.useConsumable(i.id); BattleSystem.endTurn(); }; grid.appendChild(b);
+                });
+                document.getElementById('battle-sub-panel').classList.remove('hidden');
+            };
+            document.getElementById('battle-btn-sub-back').onclick = () => document.getElementById('battle-sub-panel').classList.add('hidden');
+            document.getElementById('btn-save-game').onclick = () => SaveSystem.saveGame();
+            document.getElementById('btn-return-menu').onclick = () => { if(confirm("Voltar ao menu?")) UI.switchScreen('main-menu'); };
+            document.querySelectorAll('.class-opt').forEach(b=>b.onclick=(e)=>{ document.querySelectorAll('.class-opt').forEach(x=>x.classList.remove('active')); e.target.classList.add('active'); document.getElementById('class-preview-stats').innerText=`Classe: ${e.target.dataset.class}\nPronto para iniciar adventure.`; });
+            document.querySelectorAll('.color-opt').forEach(b=>b.onclick=(e)=>{ document.querySelectorAll('.color-opt').forEach(x=>x.classList.remove('active')); e.target.classList.add('active'); });
+            document.getElementById('btn-back-menu').onclick = () => UI.switchScreen('main-menu');
+            document.getElementById('btn-credits').onclick = () => UI.showModal("Créditos", "RPG feito 100% em código puro HTML, CSS e Vanilla JavaScript.");
+            document.getElementById('btn-settings').onclick = () => UI.showModal("Configurações", "Salvamento: LocalStorage ativo.");
+            document.getElementById('btn-achievements').onclick = () => UI.showModal("Painel de Conquistas", `Você liberou ${Player.achievementsUnlocked.length} conquistas.`);
+        });
+    </script>
+</body>
+</html>
